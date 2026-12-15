@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>廣告成效互動式儀表板 | Ad Performance Dashboard</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- SheetJS (xlsx) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+          colors: {
+            slatebg: '#F8FAFC',
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-[#F8FAFC] text-[#0F172A] font-sans antialiased selection:bg-blue-100 selection:text-blue-800">
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">廣告成效互動分析儀表板</h1>
+            <span id="dataSourceBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">
+              內建範例資料 (2026/06 - 2026/08)
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5">支援指定單日 / 指定區間切換、前一期 (PoP) &amp; 上月同期對比、加權計算與雙軸趨勢分析</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <button id="btnResetSample" type="button" class="hidden px-3 py-2 rounded-xl text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+          還原範例資料
+        </button>
+        <button id="btnDownloadTemplate" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition shadow-2xs flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          下載報表範本
+        </button>
+        <button id="btnOpenUpload" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 transition shadow-sm flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          匯入報表 (.xlsx / .csv)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 訊息提示列 (取代 alert) -->
+  <div id="toastBanner" class="hidden max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+    <div id="toastContent" class="rounded-xl px-4 py-3 text-sm font-medium flex items-center justify-between shadow-xs border">
+      <span id="toastMessage"></span>
+      <button id="toastClose" type="button" class="ml-4 text-current opacity-70 hover:opacity-100 cursor-pointer">✕</button>
+    </div>
+  </div>
+
+  <!-- 主內容區 -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 1. 多維度即時篩選列 -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
+      <!-- 第一行：時間模式膠囊切換 + 同一行日期選擇器與快捷按鈕 + 重設篩選 -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <!-- 時間模式切換膠囊按鈕 -->
+          <div class="inline-flex rounded-full bg-slate-100 p-1 border border-slate-200/80 shadow-2xs shrink-0" role="group" aria-label="時間篩選模式">
+            <button type="button" id="modeRangeBtn" data-mode="range" class="date-mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              指定區間
+            </button>
+            <button type="button" id="modeSingleBtn" data-mode="single" class="date-mode-btn px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              指定單日
+            </button>
+          </div>
+
+          <span class="hidden sm:inline text-slate-200">|</span>
+
+          <!-- 【模式 A：指定區間】開始日期 ~ 結束日期 + 近 7 日 / 近 14 日等快捷按鈕同一行排列 -->
+          <div id="rangeControlsRow" class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex items-center gap-1.5">
+              <input type="date" id="filterStartDate" aria-label="開始日期" title="開始日期 (Source.Name)" class="rounded-xl border border-slate-200 bg-slate-50/60 px-2.5 py-1.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 outline-none transition" />
+              <span class="text-slate-400 font-medium text-xs select-none">~</span>
+              <input type="date" id="filterEndDate" aria-label="結束日期" title="結束日期 (Source.Name)" class="rounded-xl border border-slate-200 bg-slate-50/60 px-2.5 py-1.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 outline-none transition" />
+            </div>
+
+            <div class="inline-flex items-center gap-1.5 flex-wrap">
+              <button type="button" data-preset="last7" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">近 7 日</button>
+              <button type="button" data-preset="last14" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">近 14 日</button>
+              <button type="button" data-preset="last30" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">近 30 日</button>
+              <button type="button" data-preset="thisMonth" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white shadow-2xs transition cursor-pointer">本月 (2026/08)</button>
+              <button type="button" data-preset="all" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">全期間</button>
+            </div>
+          </div>
+
+          <!-- 【模式 B：指定單日】前一日 + 單日選擇器 + 後一日 + 快捷按鈕同一行排列 -->
+          <div id="singleControlsRow" class="hidden flex flex-wrap items-center gap-2">
+            <div class="inline-flex items-center gap-1.5">
+              <button type="button" id="btnPrevDay" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-xs font-semibold text-slate-700 transition shrink-0 cursor-pointer" title="往前一天">
+                ◀ 前一日
+              </button>
+              <input type="date" id="filterSingleDate" aria-label="指定日期" title="指定日期 (Source.Name)" class="rounded-xl border border-blue-200 bg-blue-50/30 px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-900 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 outline-none transition" />
+              <button type="button" id="btnNextDay" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-xs font-semibold text-slate-700 transition shrink-0 cursor-pointer" title="往後一天">
+                後一日 ▶
+              </button>
+            </div>
+
+            <div class="inline-flex items-center gap-1.5 flex-wrap">
+              <button type="button" id="btnLatestDay" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200/80 transition cursor-pointer">
+                最新一日
+              </button>
+              <button type="button" id="btnSampleAug1" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                2026/08/01 (首筆範例日)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 重設篩選按鈕 -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btnResetFilters" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 hover:text-slate-900 transition flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            重設篩選
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二行：品牌、廣告活動按鈕群組與活動名稱搜尋 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-end">
+        <!-- 品牌按鈕群組 -->
+        <div class="lg:col-span-4">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-medium text-slate-500">品牌（可複選）</span>
+            <span id="brandSelectedHint" class="text-[11px] font-medium text-blue-600">全部顯示</span>
+          </div>
+          <div id="brandButtonGroup" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="品牌篩選按鈕"></div>
+        </div>
+
+        <!-- 廣告活動按鈕群組 -->
+        <div class="lg:col-span-5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-medium text-slate-500">廣告活動（可複選）</span>
+            <span id="campaignSelectedHint" class="text-[11px] font-medium text-emerald-600">全部顯示</span>
+          </div>
+          <div id="campaignButtonGroup" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="廣告活動篩選按鈕"></div>
+        </div>
+
+        <!-- 活動名稱關鍵字搜尋 -->
+        <div class="lg:col-span-3">
+          <label for="filterSearch" class="block text-xs font-medium text-slate-500 mb-1.5">活動名稱搜尋</label>
+          <div class="relative">
+            <input type="text" id="filterSearch" placeholder="搜尋活動名稱（如：黃金置頂、亮碟）" class="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-1.5 text-sm text-slate-800 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 outline-none transition" />
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部狀態列：清楚顯示目前基準期間、前一期 (PoP) 與 MoM 實際對比日期 -->
+      <div id="comparisonWindowInfo" class="text-xs text-slate-600 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+            目前檢視：<strong class="text-slate-900" id="lblCurrentRange">—</strong>
+          </span>
+          <span class="text-slate-300">|</span>
+          <span>前一期 (PoP)：<strong class="text-slate-700" id="lblPopRange">—</strong></span>
+          <span class="text-slate-300">|</span>
+          <span>上月同期：<strong class="text-slate-700" id="lblMomRange">—</strong></span>
+        </div>
+        <span id="lblMatchedCount" class="text-[11px] font-medium text-slate-500">符合資料：0 筆</span>
+      </div>
+    </section>
+
+    <!-- 2. 核心 KPI 卡片區 (8 張核心卡片，分兩排 4 欄呈現) -->
+    <section class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-800 tracking-wide flex items-center gap-2">
+          <span class="w-1.5 h-4 rounded-full bg-blue-600 inline-block"></span>
+          站內廣告成效指標
+        </h2>
+        <span class="text-xs text-slate-400 hidden sm:inline">比率指標（ROAS / CVR / CTR / CPC / CPM）皆依篩選後總量重新加權計算</span>
+      </div>
+
+      <div id="kpiCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+    </section>
+
+    <!-- 3. 雙指標互動趨勢圖 (Dual-Axis Trend Chart) -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 mb-5">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-blue-600 inline-block"></span>
+            指標趨勢對比
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">自由切換左右 Y 軸指標與時間粒度，觀察花費、流量與投入產出比（ROAS）連動關係</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <!-- 單日模式專屬開關：單日時顯示近 7 日走勢參考（高亮當日） -->
+          <label id="singleContextToggleWrapper" class="hidden inline-flex items-center gap-2 bg-amber-50/90 border border-amber-200/80 rounded-xl px-3 py-1.5 cursor-pointer select-none">
+            <input type="checkbox" id="chkSingle7DayContext" checked class="w-3.5 h-3.5 accent-blue-600 rounded cursor-pointer" />
+            <span class="text-xs font-semibold text-amber-900">單日時顯示近 7 日走勢參考（高亮當日）</span>
+          </label>
+
+          <!-- 左軸選擇器 -->
+          <div class="flex items-center gap-2 bg-blue-50/70 border border-blue-100 rounded-xl px-3 py-1.5">
+            <span class="w-2.5 h-2.5 rounded-xs bg-blue-600 inline-block"></span>
+            <label for="leftAxisMetric" class="text-xs font-medium text-blue-900">左軸 (長條)：</label>
+            <select id="leftAxisMetric" class="bg-transparent text-xs font-semibold text-blue-700 outline-none cursor-pointer"></select>
+          </div>
+
+          <!-- 右軸選擇器 -->
+          <div class="flex items-center gap-2 bg-emerald-50/70 border border-emerald-100 rounded-xl px-3 py-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span>
+            <label for="rightAxisMetric" class="text-xs font-medium text-emerald-900">右軸 (折線)：</label>
+            <select id="rightAxisMetric" class="bg-transparent text-xs font-semibold text-emerald-700 outline-none cursor-pointer"></select>
+          </div>
+
+          <!-- 時間粒度切換 -->
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/70">
+            <button type="button" data-granularity="day" class="gran-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-2xs transition cursor-pointer">按日</button>
+            <button type="button" data-granularity="week" class="gran-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-800 transition cursor-pointer">按週</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative w-full h-[320px] sm:h-[360px]">
+        <canvas id="dualTrendCanvas"></canvas>
+      </div>
+    </section>
+
+    <!-- 4. 中段雙欄分析：品牌/廣告活動維度切換橫條圖 & 廣告版位花費佔比 -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- 左欄：品牌 / 廣告活動成效對比橫條圖 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-1.5 h-4 rounded-full bg-blue-600 inline-block"></span>
+              <span id="breakdownChartTitle">各品牌花費與營收貢獻</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">比較選定時間範圍內各維度之花費、訂購金額與 ROAS 表現</p>
+          </div>
+          <!-- 切換檢視：依品牌 / 依廣告活動 -->
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/70 self-start">
+            <button type="button" data-breakdown="brand" class="breakdown-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-2xs transition cursor-pointer">依品牌</button>
+            <button type="button" data-breakdown="campaignType" class="breakdown-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-800 transition cursor-pointer">依廣告活動</button>
+          </div>
+        </div>
+        <div class="relative w-full h-[250px]">
+          <canvas id="brandChartCanvas"></canvas>
+        </div>
+        <div id="brandSummaryList" class="mt-4 pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- 右欄：廣告活動類型表現 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-1.5 h-4 rounded-full bg-emerald-600 inline-block"></span>
+              廣告活動版位花費佔比與效率
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">依「廣告活動」欄位彙總各版位之預算分配、點擊率與成交轉換率</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center my-auto">
+          <div class="sm:col-span-5 relative h-[220px]">
+            <canvas id="campaignTypeDoughnutCanvas"></canvas>
+          </div>
+          <div id="campaignTypeCards" class="sm:col-span-7 space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 底部明細表格：活動名稱表現排行 -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-blue-600 inline-block"></span>
+            活動明細成效排行表（依「活動名稱」彙總）
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">點擊任一欄位標題即可排序；ROAS 變化欄位顯示相較前一期 (PoP) 之增減幅度</p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <span id="tableRowCount" class="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-xl">共 0 筆活動</span>
+          <button id="btnExportCsv" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200/70 transition flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            匯出篩選結果 CSV
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto max-h-[520px]">
+        <table class="w-full text-left border-collapse whitespace-nowrap">
+          <thead class="sticky top-0 z-10">
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500 select-none">
+              <th data-sort="activityName" class="sortable-th py-3.5 px-4 cursor-pointer hover:text-blue-600 transition">活動名稱 <span class="sort-icon"></span></th>
+              <th data-sort="brand" class="sortable-th py-3.5 px-3 cursor-pointer hover:text-blue-600 transition">品牌 <span class="sort-icon"></span></th>
+              <th data-sort="campaignType" class="sortable-th py-3.5 px-3 cursor-pointer hover:text-blue-600 transition">廣告活動 <span class="sort-icon"></span></th>
+              <th data-sort="impressions" class="sortable-th py-3.5 px-3 text-right cursor-pointer hover:text-blue-600 transition">曝光數 <span class="sort-icon"></span></th>
+              <th data-sort="clicks" class="sortable-th py-3.5 px-3 text-right cursor-pointer hover:text-blue-600 transition">點擊數 <span class="sort-icon"></span></th>
+              <th data-sort="ctr" class="sortable-th py-3.5 px-3 text-right cursor-pointer hover:text-blue-600 transition">點擊率 <span class="sort-icon"></span></th>
+              <th data-sort="cpc" class="sortable-th py-3.5 px-3 text-right cursor-pointer hover:text-blue-600 transition">CPC <span class="sort-icon"></span></th>
+              <th data-sort="spend" class="sortable-th py-3.5 px-3 text-right cursor-pointer hover:text-blue-600 transition">已花費 <span class="sort-icon">▼</span></th>
+              <th data-sort="addToCart" class="sortable-th py-3.5 px-3 text-right cursor-pointer hover:text-blue-600 transition">加購數 <span class="sort-icon"></span></th>
+              <th data-sort="orders" class="sortable-th py-3.5 px-3 text-right cursor-pointer hover:text-blue-600 transition">訂單數 <span class="sort-icon"></span></th>
+              <th data-sort="itemsOrdered" class="sortable-th py-3.5 px-3 text-right cursor-pointer hover:text-blue-600 transition">商品訂購數 <span class="sort-icon"></span></th>
+              <th data-sort="cvr" class="sortable-th py-3.5 px-3 text-right cursor-pointer hover:text-blue-600 transition">訂購成交率 <span class="sort-icon"></span></th>
+              <th data-sort="revenue" class="sortable-th py-3.5 px-3 text-right cursor-pointer hover:text-blue-600 transition">商品訂購金額 <span class="sort-icon"></span></th>
+              <th data-sort="roas" class="sortable-th py-3.5 px-3 text-right cursor-pointer hover:text-blue-600 transition">投入產出比 <span class="sort-icon"></span></th>
+              <th data-sort="roasPopDiff" class="sortable-th py-3.5 px-4 text-right cursor-pointer hover:text-blue-600 transition">ROAS 前一期 <span class="sort-icon"></span></th>
+            </tr>
+          </thead>
+          <tbody id="activityTableBody" class="divide-y divide-slate-100 text-sm text-slate-700"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 匯入報表 Modal 視窗 -->
+  <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 shadow-xl space-y-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">匯入廣告成效報表</h3>
+          <p class="text-xs text-slate-500 mt-0.5">支援 .xlsx、.xls 與 .csv 格式，自動對應標準 16 個欄位名稱</p>
+        </div>
+        <button id="btnCloseUpload" type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <!-- 拖放上傳區 -->
+      <div id="dropZone" class="border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50/70 hover:bg-blue-50/30 rounded-2xl p-8 text-center transition cursor-pointer">
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+        <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+        </div>
+        <p class="text-sm font-semibold text-slate-800">點擊選擇檔案，或將報表拖曳至此處</p>
+        <p class="text-xs text-slate-500 mt-1">支援 Excel (.xlsx, .xls) 或 CSV 檔案</p>
+      </div>
+
+      <!-- 支援欄位說明 -->
+      <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80">
+        <p class="text-xs font-semibold text-slate-700 mb-1.5">自動識別之報表欄位（相容前後空白與數字格式）：</p>
+        <div class="flex flex-wrap gap-1.5 text-[11px] text-slate-600">
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">Source.Name (日期)</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">活動名稱</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">曝光數</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">點擊數</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">點擊率</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">CPM</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">CPC</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">已花費</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">加入購物車數</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">訂單數</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">商品訂購數</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">商品訂購金額</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">訂購成交率</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">投入產出比</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">品牌</span>
+          <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md">廣告活動</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 指標定義與格式化工具
+    // =========================================================================
+    const METRIC_META = {
+      spend:        { label: '已花費',            type: 'currency',  favorable: 'down' },
+      revenue:      { label: '商品訂購金額',      type: 'currency',  favorable: 'up' },
+      roas:         { label: '投入產出比 (ROAS)', type: 'decimal2',  favorable: 'up' },
+      cvr:          { label: '訂購成交率 (CVR)',  type: 'percent2',  favorable: 'up' },
+      impressions:  { label: '曝光數',            type: 'integer',   favorable: 'up' },
+      clicks:       { label: '點擊數',            type: 'integer',   favorable: 'up' },
+      ctr:          { label: '點擊率 (CTR)',      type: 'percent2',  favorable: 'up' },
+      cpc:          { label: 'CPC',               type: 'currency2', favorable: 'down' },
+      cpm:          { label: 'CPM',               type: 'currency2', favorable: 'down' },
+      orders:       { label: '訂單數',            type: 'integer',   favorable: 'up' },
+      itemsOrdered: { label: '商品訂購數',        type: 'integer',   favorable: 'up' },
+      addToCart:    { label: '加入購物車數',      type: 'integer',   favorable: 'up' }
+    };
+
+    function formatMetricValue(key, val) {
+      if (val === null || val === undefined || isNaN(val) || !isFinite(val)) return '—';
+      const type = METRIC_META[key]?.type || 'integer';
+      if (type === 'currency')  return '$' + Math.round(val).toLocaleString('en-US');
+      if (type === 'currency2') return '$' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (type === 'decimal2')  return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (type === 'percent2')  return (val * 100).toFixed(2) + '%';
+      return Math.round(val).toLocaleString('en-US');
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // =========================================================================
+    // 2. 範例資料生成器 (涵蓋 2026/06/01 ~ 2026/08/31 共三個月每日資料)
+    // =========================================================================
+    function generateSampleData() {
+      const rows = [];
+
+      // 第一筆精準對應使用者提供之範例數據
+      rows.push({
+        date: '2026-08-01',
+        activityName: '黃金置頂_finish亮碟',
+        impressions: 441,
+        clicks: 24,
+        ctr: 0.0544,
+        cpm: 2925.17,
+        cpc: 53.75,
+        spend: 1290,
+        addToCart: 17,
+        orders: 7,
+        itemsOrdered: 13,
+        revenue: 7975,
+        cvr: 0.5417,
+        roas: 6.18,
+        brand: 'finish',
+        campaignType: '黃金置頂'
+      });
+
+      const templates = [
+        { activityName: '黃金置頂_finish亮碟', brand: 'finish', campaignType: '黃金置頂', baseImp: 510, baseCtr: 0.052, baseCpc: 52, baseCvr: 0.28, aov: 1120 },
+        { activityName: '商品廣告_finish洗碗錠促銷', brand: 'finish', campaignType: '商品廣告', baseImp: 1450, baseCtr: 0.036, baseCpc: 31, baseCvr: 0.22, aov: 1050 },
+        { activityName: '聯播網_finish洗碗機清潔', brand: 'finish', campaignType: '聯播網', baseImp: 980, baseCtr: 0.041, baseCpc: 24, baseCvr: 0.24, aov: 920 },
+        { activityName: '展示型_finish多效全能組合', brand: 'finish', campaignType: '展示型', baseImp: 1150, baseCtr: 0.028, baseCpc: 22, baseCvr: 0.18, aov: 990 },
+        { activityName: '黃金置頂_Lysol來舒消毒噴霧', brand: 'Lysol', campaignType: '黃金置頂', baseImp: 490, baseCtr: 0.049, baseCpc: 48, baseCvr: 0.26, aov: 980 },
+        { activityName: '商品廣告_Lysol居家防護組', brand: 'Lysol', campaignType: '商品廣告', baseImp: 1620, baseCtr: 0.029, baseCpc: 27, baseCvr: 0.19, aov: 890 },
+        { activityName: '聯播網_Lysol衣物除菌液', brand: 'Lysol', campaignType: '聯播網', baseImp: 860, baseCtr: 0.038, baseCpc: 22, baseCvr: 0.21, aov: 820 },
+        { activityName: '展示型_Lysol潔淨生活節', brand: 'Lysol', campaignType: '展示型', baseImp: 1080, baseCtr: 0.026, baseCpc: 20, baseCvr: 0.17, aov: 860 },
+        { activityName: '黃金置頂_Vanish漬無蹤去漬霸', brand: 'Vanish', campaignType: '黃金置頂', baseImp: 420, baseCtr: 0.047, baseCpc: 46, baseCvr: 0.25, aov: 940 },
+        { activityName: '商品廣告_Vanish彩色衣物去漬', brand: 'Vanish', campaignType: '商品廣告', baseImp: 810, baseCtr: 0.037, baseCpc: 21, baseCvr: 0.20, aov: 850 },
+        { activityName: '聯播網_Vanish超強去漬補充包', brand: 'Vanish', campaignType: '聯播網', baseImp: 740, baseCtr: 0.034, baseCpc: 19, baseCvr: 0.19, aov: 790 },
+        { activityName: '展示型_Vanish亮白護色專區', brand: 'Vanish', campaignType: '展示型', baseImp: 920, baseCtr: 0.027, baseCpc: 18, baseCvr: 0.16, aov: 810 }
+      ];
+
+      // 產生 2026-06-01 至 2026-08-31 的擬真每日數據
+      const start = new Date('2026-06-01T00:00:00');
+      const end = new Date('2026-08-31T00:00:00');
+      let seed = 42;
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+
+      for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+        const iso = toISODate(d);
+        const month = d.getMonth() + 1;
+        const day = d.getDate();
+        const isWeekend = (d.getDay() === 0 || d.getDay() === 6);
+        const promoBoost = (day === 1 || day === 8 || day === 18 || day === 25) ? 1.45 : (isWeekend ? 1.15 : 1.0);
+        const monthTrend = month === 6 ? 0.88 : (month === 7 ? 0.96 : 1.06);
+
+        templates.forEach((tpl) => {
+          // 2026-08-01 的黃金置頂_finish亮碟已由第一筆精準填入，跳過避免重複
+          if (iso === '2026-08-01' && tpl.activityName === '黃金置頂_finish亮碟') return;
+
+          const noise = 0.85 + rand() * 0.32;
+          const impressions = Math.max(120, Math.round(tpl.baseImp * promoBoost * monthTrend * noise));
+          const ctr = tpl.baseCtr * (0.9 + rand() * 0.22);
+          const clicks = Math.max(2, Math.round(impressions * ctr));
+          const cpc = Number((tpl.baseCpc * (0.92 + rand() * 0.16)).toFixed(2));
+          const spend = Math.round(clicks * cpc);
+          const cpm = impressions > 0 ? Number(((spend / impressions) * 1000).toFixed(2)) : 0;
+          const addToCart = Math.max(1, Math.round(clicks * (0.45 + rand() * 0.28)));
+          const cvr = tpl.baseCvr * (0.85 + rand() * 0.35) * (promoBoost > 1.2 ? 1.12 : 1.0);
+          const orders = Math.max(1, Math.round(clicks * cvr));
+          const itemsOrdered = Math.max(orders, Math.round(orders * (1.35 + rand() * 0.65)));
+          const revenue = Math.round(orders * tpl.aov * (0.92 + rand() * 0.2));
+          const roas = spend > 0 ? Number((revenue / spend).toFixed(2)) : 0;
+
+          rows.push({
+            date: iso,
+            activityName: tpl.activityName,
+            impressions,
+            clicks,
+            ctr: clicks / impressions,
+            cpm,
+            cpc,
+            spend,
+            addToCart,
+            orders,
+            itemsOrdered,
+            revenue,
+            cvr: orders / clicks,
+            roas,
+            brand: tpl.brand,
+            campaignType: tpl.campaignType
+          });
+        });
+      }
+
+      return rows;
+    }
+
+    // =========================================================================
+    // 3. 狀態管理與日期計算工具
+    // =========================================================================
+    const DEFAULT_BRANDS = ['finish', 'Lysol', 'Vanish'];
+    const DEFAULT_CAMPAIGN_TYPES = ['商品廣告', '黃金置頂', '聯播網', '展示型'];
+
+    let rawData = generateSampleData();
+    let isCustomData = false;
+    let dateMode = 'range'; // 'range' | 'single'
+    let granularity = 'day'; // 'day' | 'week'
+    let breakdownDimension = 'brand'; // 'brand' | 'campaignType'
+    let sortState = { key: 'spend', dir: 'desc' };
+
+    // 按鈕式多選狀態（空 Set 代表「全部」）
+    let selectedBrands = new Set();
+    let selectedCampaignTypes = new Set();
+    let availableBrands = [...DEFAULT_BRANDS];
+    let availableCampaignTypes = [...DEFAULT_CAMPAIGN_TYPES];
+
+    let dualChartInstance = null;
+    let brandChartInstance = null;
+    let doughnutChartInstance = null;
+
+    function toISODate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseISODate(isoStr) {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDaysISO(isoStr, deltaDays) {
+      const dt = parseISODate(isoStr);
+      dt.setDate(dt.getDate() + deltaDays);
+      return toISODate(dt);
+    }
+
+    function diffDaysInclusive(startISO, endISO) {
+      const s = parseISODate(startISO);
+      const e = parseISODate(endISO);
+      return Math.round((e - s) / 86400000) + 1;
+    }
+
+    function shiftMonthsClamped(isoStr, deltaMonths) {
+      const dt = parseISODate(isoStr);
+      const origDay = dt.getDate();
+      dt.setDate(1);
+      dt.setMonth(dt.getMonth() + deltaMonths);
+      const lastDayOfTargetMonth = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+      dt.setDate(Math.min(origDay, lastDayOfTargetMonth));
+      return toISODate(dt);
+    }
+
+    function getDataDateBounds() {
+      if (!rawData.length) return { min: '2026-08-01', max: '2026-08-31' };
+      let min = rawData[0].date;
+      let max = rawData[0].date;
+      for (const r of rawData) {
+        if (r.date < min) min = r.date;
+        if (r.date > max) max = r.date;
+      }
+      return { min, max };
+    }
+
+    function showToast(msg, type = 'success') {
+      const banner = document.getElementById('toastBanner');
+      const content = document.getElementById('toastContent');
+      const text = document.getElementById('toastMessage');
+      text.textContent = msg;
+      banner.classList.remove('hidden');
+      if (type === 'error') {
+        content.className = 'rounded-xl px-4 py-3 text-sm font-medium flex items-center justify-between shadow-xs border bg-rose-50 text-rose-800 border-rose-200';
+      } else {
+        content.className = 'rounded-xl px-4 py-3 text-sm font-medium flex items-center justify-between shadow-xs border bg-emerald-50 text-emerald-800 border-emerald-200';
+      }
+    }
+
+    // =========================================================================
+    // 4. 初始化篩選器與時間模式切換
+    // =========================================================================
+    function mergeOrderedOptions(defaults, detected) {
+      const result = [...defaults];
+      for (const item of detected) {
+        if (item && !result.includes(item)) {
+          result.push(item);
+        }
+      }
+      return result;
+    }
+
+    function renderFilterButtons() {
+      const brandGroup = document.getElementById('brandButtonGroup');
+      const campaignGroup = document.getElementById('campaignButtonGroup');
+      const brandHint = document.getElementById('brandSelectedHint');
+      const campaignHint = document.getElementById('campaignSelectedHint');
+
+      // 品牌按鈕群組
+      const isAllBrands = selectedBrands.size === 0;
+      brandHint.textContent = isAllBrands ? '全部顯示' : `已選 ${selectedBrands.size} 項`;
+      const brandAllClass = isAllBrands
+        ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 text-white shadow-2xs border border-blue-600 transition cursor-pointer'
+        : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 border border-transparent transition cursor-pointer';
+
+      let brandHtml = `<button type="button" data-filter-type="brand" data-val="ALL" class="${brandAllClass}">全部</button>`;
+      for (const b of availableBrands) {
+        const active = selectedBrands.has(b);
+        const btnClass = active
+          ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 text-white shadow-2xs border border-blue-600 transition cursor-pointer'
+          : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 transition cursor-pointer';
+        brandHtml += `<button type="button" data-filter-type="brand" data-val="${escapeHtml(b)}" class="${btnClass}">${escapeHtml(b)}</button>`;
+      }
+      brandGroup.innerHTML = brandHtml;
+
+      // 廣告活動按鈕群組
+      const isAllCampaigns = selectedCampaignTypes.size === 0;
+      campaignHint.textContent = isAllCampaigns ? '全部顯示' : `已選 ${selectedCampaignTypes.size} 項`;
+      const campAllClass = isAllCampaigns
+        ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white shadow-2xs border border-emerald-600 transition cursor-pointer'
+        : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 border border-transparent transition cursor-pointer';
+
+      let campHtml = `<button type="button" data-filter-type="campaignType" data-val="ALL" class="${campAllClass}">全部</button>`;
+      for (const t of availableCampaignTypes) {
+        const active = selectedCampaignTypes.has(t);
+        const btnClass = active
+          ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white shadow-2xs border border-emerald-600 transition cursor-pointer'
+          : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 transition cursor-pointer';
+        campHtml += `<button type="button" data-filter-type="campaignType" data-val="${escapeHtml(t)}" class="${btnClass}">${escapeHtml(t)}</button>`;
+      }
+      campaignGroup.innerHTML = campHtml;
+    }
+
+    function toggleFilterPill(type, val) {
+      const targetSet = type === 'brand' ? selectedBrands : selectedCampaignTypes;
+      const allOptions = type === 'brand' ? availableBrands : availableCampaignTypes;
+
+      if (val === 'ALL') {
+        targetSet.clear();
+      } else {
+        if (targetSet.has(val)) {
+          targetSet.delete(val);
+        } else {
+          targetSet.add(val);
+        }
+        if (targetSet.size === 0 || targetSet.size === allOptions.length) {
+          targetSet.clear();
+        }
+      }
+
+      renderFilterButtons();
+      refreshDashboard();
+    }
+
+    function populateFilterOptions() {
+      const detectedBrands = Array.from(new Set(rawData.map(r => r.brand).filter(Boolean)));
+      const detectedTypes = Array.from(new Set(rawData.map(r => r.campaignType).filter(Boolean)));
+
+      availableBrands = mergeOrderedOptions(DEFAULT_BRANDS, detectedBrands);
+      availableCampaignTypes = mergeOrderedOptions(DEFAULT_CAMPAIGN_TYPES, detectedTypes);
+
+      for (const b of Array.from(selectedBrands)) {
+        if (!availableBrands.includes(b)) selectedBrands.delete(b);
+      }
+      for (const t of Array.from(selectedCampaignTypes)) {
+        if (!availableCampaignTypes.includes(t)) selectedCampaignTypes.delete(t);
+      }
+
+      renderFilterButtons();
+    }
+
+    function populateAxisSelectors() {
+      const leftSel = document.getElementById('leftAxisMetric');
+      const rightSel = document.getElementById('rightAxisMetric');
+      const keys = Object.keys(METRIC_META);
+      leftSel.innerHTML = keys.map(k => `<option value="${k}">${METRIC_META[k].label}</option>`).join('');
+      rightSel.innerHTML = keys.map(k => `<option value="${k}">${METRIC_META[k].label}</option>`).join('');
+      leftSel.value = 'spend';
+      rightSel.value = 'roas';
+    }
+
+    function setDateMode(mode) {
+      dateMode = mode;
+      const rangeRow = document.getElementById('rangeControlsRow');
+      const singleRow = document.getElementById('singleControlsRow');
+      const modeRangeBtn = document.getElementById('modeRangeBtn');
+      const modeSingleBtn = document.getElementById('modeSingleBtn');
+      const singleContextWrapper = document.getElementById('singleContextToggleWrapper');
+
+      if (mode === 'single') {
+        rangeRow.classList.add('hidden');
+        singleRow.classList.remove('hidden');
+        singleContextWrapper.classList.remove('hidden');
+
+        modeSingleBtn.className = 'date-mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5';
+        modeRangeBtn.className = 'date-mode-btn px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer flex items-center gap-1.5';
+
+        const singleInput = document.getElementById('filterSingleDate');
+        const endVal = document.getElementById('filterEndDate').value;
+        const { min, max } = getDataDateBounds();
+        singleInput.min = min;
+        singleInput.max = max;
+        if (!singleInput.value || singleInput.value < min || singleInput.value > max) {
+          singleInput.value = (endVal && endVal >= min && endVal <= max) ? endVal : max;
+        }
+      } else {
+        singleRow.classList.add('hidden');
+        rangeRow.classList.remove('hidden');
+        singleContextWrapper.classList.add('hidden');
+
+        modeRangeBtn.className = 'date-mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5';
+        modeSingleBtn.className = 'date-mode-btn px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer flex items-center gap-1.5';
+      }
+
+      refreshDashboard();
+    }
+
+    function applyDatePreset(preset) {
+      const { min, max } = getDataDateBounds();
+      let start = min;
+      let end = max;
+
+      if (preset === 'last7') {
+        start = addDaysISO(max, -6);
+        if (start < min) start = min;
+      } else if (preset === 'last14') {
+        start = addDaysISO(max, -13);
+        if (start < min) start = min;
+      } else if (preset === 'last30') {
+        start = addDaysISO(max, -29);
+        if (start < min) start = min;
+      } else if (preset === 'thisMonth') {
+        const maxObj = parseISODate(max);
+        start = toISODate(new Date(maxObj.getFullYear(), maxObj.getMonth(), 1));
+        if (start < min) start = min;
+      }
+
+      document.getElementById('filterStartDate').value = start;
+      document.getElementById('filterEndDate').value = end;
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        if (btn.dataset.preset === preset) {
+          btn.className = 'preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white shadow-2xs transition cursor-pointer';
+        } else {
+          btn.className = 'preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer';
+        }
+      });
+
+      const thisMonthBtn = document.querySelector('.preset-btn[data-preset="thisMonth"]');
+      if (thisMonthBtn) {
+        thisMonthBtn.textContent = `本月 (${max.slice(0, 7).replace('-', '/')})`;
+      }
+
+      refreshDashboard();
+    }
+
+    function stepSingleDate(delta) {
+      const singleInput = document.getElementById('filterSingleDate');
+      const { min, max } = getDataDateBounds();
+      const current = singleInput.value || max;
+      let next = addDaysISO(current, delta);
+      if (next < min) next = min;
+      if (next > max) next = max;
+      singleInput.value = next;
+      refreshDashboard();
+    }
+
+    // =========================================================================
+    // 5. 核心資料篩選、加權彙總與對比計算邏輯
+    // =========================================================================
+    function filterByDimensions(records) {
+      const keyword = document.getElementById('filterSearch').value.trim().toLowerCase();
+
+      return records.filter(r => {
+        if (selectedBrands.size > 0 && !selectedBrands.has(r.brand)) return false;
+        if (selectedCampaignTypes.size > 0 && !selectedCampaignTypes.has(r.campaignType)) return false;
+        if (keyword && !r.activityName.toLowerCase().includes(keyword)) return false;
+        return true;
+      });
+    }
+
+    function filterByDateWindow(records, startISO, endISO) {
+      return records.filter(r => r.date >= startISO && r.date <= endISO);
+    }
+
+    function aggregateMetrics(records) {
+      let impressions = 0;
+      let clicks = 0;
+      let spend = 0;
+      let addToCart = 0;
+      let orders = 0;
+      let itemsOrdered = 0;
+      let revenue = 0;
+
+      for (const r of records) {
+        impressions  += (Number(r.impressions) || 0);
+        clicks       += (Number(r.clicks) || 0);
+        spend        += (Number(r.spend) || 0);
+        addToCart    += (Number(r.addToCart) || 0);
+        orders       += (Number(r.orders) || 0);
+        itemsOrdered += (Number(r.itemsOrdered) || 0);
+        revenue      += (Number(r.revenue) || 0);
+      }
+
+      const ctr  = impressions > 0 ? clicks / impressions : 0;
+      const cpc  = clicks > 0 ? spend / clicks : 0;
+      const cpm  = impressions > 0 ? (spend / impressions) * 1000 : 0;
+      const cvr  = clicks > 0 ? orders / clicks : 0;
+      const roas = spend > 0 ? revenue / spend : 0;
+
+      return {
+        count: records.length,
+        impressions,
+        clicks,
+        ctr,
+        cpm,
+        cpc,
+        spend,
+        addToCart,
+        orders,
+        itemsOrdered,
+        revenue,
+        cvr,
+        roas
+      };
+    }
+
+    function computeDeltaBadge(key, currVal, prevVal, labelPrefix) {
+      if (!prevVal || prevVal === 0 || !isFinite(prevVal)) {
+        return `<span class="inline-flex items-center gap-1 text-[11px] text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">${labelPrefix} 無基準</span>`;
+      }
+      const pct = ((currVal - prevVal) / Math.abs(prevVal)) * 100;
+      if (Math.abs(pct) < 0.05) {
+        return `<span class="inline-flex items-center gap-1 text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">${labelPrefix} 0.0%</span>`;
+      }
+      const favorable = METRIC_META[key]?.favorable || 'up';
+      const isPositiveGrowth = pct > 0;
+      const isGood = (favorable === 'up') ? isPositiveGrowth : !isPositiveGrowth;
+      const arrow = isPositiveGrowth ? '▲' : '▼';
+      const sign = isPositiveGrowth ? '+' : '';
+      const colorClass = isGood
+        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
+        : 'bg-rose-50 text-rose-700 border border-rose-200/70';
+
+      return `<span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md ${colorClass}">${labelPrefix} ${arrow} ${sign}${pct.toFixed(1)}%</span>`;
+    }
+
+    function renderKpiCards(currAgg, popAgg, momAgg) {
+      const kpiKeys = [
+        'spend', 'revenue', 'roas', 'cvr',
+        'impressions', 'clicks', 'ctr', 'cpc'
+      ];
+
+      const grid = document.getElementById('kpiCardsGrid');
+      grid.innerHTML = kpiKeys.map(key => {
+        const meta = METRIC_META[key];
+        const valStr = formatMetricValue(key, currAgg[key]);
+        const popBadge = computeDeltaBadge(key, currAgg[key], popAgg[key], '前一期');
+        const momBadge = computeDeltaBadge(key, currAgg[key], momAgg[key], '上月同期');
+
+        let subHint = '';
+        if (key === 'spend') subHint = `CPM：${formatMetricValue('cpm', currAgg.cpm)}`;
+        else if (key === 'revenue') subHint = `訂單：${formatMetricValue('orders', currAgg.orders)} 筆`;
+        else if (key === 'roas') subHint = `訂購件數：${formatMetricValue('itemsOrdered', currAgg.itemsOrdered)} 件`;
+        else if (key === 'cvr') subHint = `加購數：${formatMetricValue('addToCart', currAgg.addToCart)} 次`;
+        else if (key === 'impressions') subHint = `千次曝光成本：${formatMetricValue('cpm', currAgg.cpm)}`;
+        else if (key === 'clicks') subHint = `平均單次點擊：${formatMetricValue('cpc', currAgg.cpc)}`;
+        else if (key === 'ctr') subHint = `點擊 / 曝光加權比`;
+        else if (key === 'cpc') subHint = `花費 / 點擊加權比`;
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs hover:border-blue-200 transition flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-slate-500">${meta.label}</span>
+                <span class="text-[11px] text-slate-400">${subHint}</span>
+              </div>
+              <div class="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight mt-2 tabular-nums">
+                ${valStr}
+              </div>
+            </div>
+            <div class="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
+              ${popBadge}
+              ${momBadge}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. 雙指標趨勢圖渲染 (支援按日/按週 & 單日模式近7日高亮)
+    // =========================================================================
+    function getWeekStartISO(isoStr) {
+      const dt = parseISODate(isoStr);
+      const day = dt.getDay(); // 0 (Sun) ~ 6 (Sat)
+      const diffToMonday = day === 0 ? -6 : 1 - day;
+      dt.setDate(dt.getDate() + diffToMonday);
+      return toISODate(dt);
+    }
+
+    function renderDualTrendChart(dimFilteredRecords, startISO, endISO) {
+      const leftKey = document.getElementById('leftAxisMetric').value;
+      const rightKey = document.getElementById('rightAxisMetric').value;
+      const useSingleContext = (dateMode === 'single') && document.getElementById('chkSingle7DayContext').checked;
+
+      let chartStart = startISO;
+      let chartEnd = endISO;
+      if (useSingleContext) {
+        const { min } = getDataDateBounds();
+        chartStart = addDaysISO(endISO, -6);
+        if (chartStart < min) chartStart = min;
+      }
+
+      const windowRecords = filterByDateWindow(dimFilteredRecords, chartStart, chartEnd);
+      const bucketMap = new Map();
+
+      // 補齊連續日期槽位（按日時）
+      if (granularity === 'day' && !useSingleContext) {
+        for (let d = parseISODate(chartStart); d <= parseISODate(chartEnd); d.setDate(d.getDate() + 1)) {
+          const iso = toISODate(d);
+          bucketMap.set(iso, []);
+        }
+      } else if (useSingleContext) {
+        for (let d = parseISODate(chartStart); d <= parseISODate(chartEnd); d.setDate(d.getDate() + 1)) {
+          const iso = toISODate(d);
+          bucketMap.set(iso, []);
+        }
+      }
+
+      for (const r of windowRecords) {
+        const key = (granularity === 'week' && !useSingleContext) ? getWeekStartISO(r.date) : r.date;
+        if (!bucketMap.has(key)) bucketMap.set(key, []);
+        bucketMap.get(key).push(r);
+      }
+
+      const sortedKeys = Array.from(bucketMap.keys()).sort();
+      const labels = sortedKeys.map(k => {
+        if (granularity === 'week' && !useSingleContext) return `${k.slice(5)} 週`;
+        return k.slice(5).replace('-', '/');
+      });
+
+      const leftValues = [];
+      const rightValues = [];
+      const barColors = [];
+      const pointRadii = [];
+      const pointBgColors = [];
+
+      sortedKeys.forEach(k => {
+        const agg = aggregateMetrics(bucketMap.get(k));
+        leftValues.push(agg[leftKey]);
+        rightValues.push(agg[rightKey]);
+
+        if (useSingleContext) {
+          const isTargetDay = (k === endISO);
+          barColors.push(isTargetDay ? 'rgba(37, 99, 235, 0.92)' : 'rgba(148, 163, 184, 0.35)');
+          pointRadii.push(isTargetDay ? 7 : 3.5);
+          pointBgColors.push(isTargetDay ? '#F59E0B' : '#10B981');
+        } else {
+          barColors.push('rgba(37, 99, 235, 0.78)');
+          pointRadii.push(3.5);
+          pointBgColors.push('#10B981');
+        }
+      });
+
+      const ctx = document.getElementById('dualTrendCanvas').getContext('2d');
+      if (dualChartInstance) dualChartInstance.destroy();
+
+      dualChartInstance = new Chart(ctx, {
+        data: {
+          labels,
+          datasets: [
+            {
+              type: 'bar',
+              label: METRIC_META[leftKey].label,
+              data: leftValues,
+              backgroundColor: barColors,
+              borderRadius: 6,
+              maxBarThickness: 36,
+              yAxisID: 'yLeft',
+              order: 2
+            },
+            {
+              type: 'line',
+              label: METRIC_META[rightKey].label,
+              data: rightValues,
+              borderColor: '#10B981',
+              backgroundColor: 'rgba(16, 185, 129, 0.12)',
+              borderWidth: 2.5,
+              tension: 0.32,
+              pointRadius: pointRadii,
+              pointHoverRadius: 7,
+              pointBackgroundColor: pointBgColors,
+              pointBorderColor: '#FFFFFF',
+              pointBorderWidth: 1.5,
+              yAxisID: 'yRight',
+              order: 1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false
+          },
+          plugins: {
+            legend: {
+              position: 'top',
+              align: 'end',
+              labels: {
+                usePointStyle: true,
+                boxWidth: 8,
+                font: { family: 'Inter, Noto Sans TC', size: 12 }
+              }
+            },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.92)',
+              padding: 12,
+              cornerRadius: 10,
+              callbacks: {
+                label: (context) => {
+                  const metricKey = context.datasetIndex === 0 ? leftKey : rightKey;
+                  return `${context.dataset.label}: ${formatMetricValue(metricKey, context.parsed.y)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                font: { family: 'Inter, Noto Sans TC', size: 11 },
+                color: '#64748B'
+              }
+            },
+            yLeft: {
+              type: 'linear',
+              position: 'left',
+              beginAtZero: true,
+              grid: { color: '#F1F5F9' },
+              ticks: {
+                color: '#2563EB',
+                font: { family: 'Inter', size: 11 },
+                callback: (v) => formatMetricValue(leftKey, v)
+              }
+            },
+            yRight: {
+              type: 'linear',
+              position: 'right',
+              beginAtZero: true,
+              grid: { drawOnChartArea: false },
+              ticks: {
+                color: '#059669',
+                font: { family: 'Inter', size: 11 },
+                callback: (v) => formatMetricValue(rightKey, v)
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. 中段雙欄分析圖表 (品牌/活動維度柱狀圖 & 廣告版位圓環圖)
+    // =========================================================================
+    function renderBreakdownSection(currentRecords) {
+      const groupField = breakdownDimension === 'brand' ? 'brand' : 'campaignType';
+      const titleEl = document.getElementById('breakdownChartTitle');
+      titleEl.textContent = breakdownDimension === 'brand' ? '各品牌花費與營收貢獻' : '各廣告活動花費與營收貢獻';
+
+      const map = new Map();
+      for (const r of currentRecords) {
+        const key = r[groupField] || '未分類';
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(r);
+      }
+
+      const items = Array.from(map.entries()).map(([name, recs]) => ({
+        name,
+        ...aggregateMetrics(recs)
+      })).sort((a, b) => b.spend - a.spend);
+
+      const labels = items.map(i => i.name);
+      const spendData = items.map(i => i.spend);
+      const revData = items.map(i => i.revenue);
+
+      const ctx = document.getElementById('brandChartCanvas').getContext('2d');
+      if (brandChartInstance) brandChartInstance.destroy();
+
+      brandChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: '已花費',
+              data: spendData,
+              backgroundColor: '#3B82F6',
+              borderRadius: 6,
+              maxBarThickness: 28
+            },
+            {
+              label: '商品訂購金額',
+              data: revData,
+              backgroundColor: '#10B981',
+              borderRadius: 6,
+              maxBarThickness: 28
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'top',
+              align: 'end',
+              labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } }
+            },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.92)',
+              cornerRadius: 10,
+              callbacks: {
+                label: (c) => `${c.dataset.label}: $${Math.round(c.parsed.y).toLocaleString('en-US')}`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: {
+              beginAtZero: true,
+              grid: { color: '#F1F5F9' },
+              ticks: {
+                font: { size: 11 },
+                callback: (v) => '$' + v.toLocaleString('en-US')
+              }
+            }
+          }
+        }
+      });
+
+      const summaryEl = document.getElementById('brandSummaryList');
+      if (!items.length) {
+        summaryEl.innerHTML = `<div class="col-span-3 text-center text-xs text-slate-400 py-2">目前篩選條件無資料</div>`;
+      } else {
+        summaryEl.innerHTML = items.slice(0, 3).map(it => `
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(it.name)}</span>
+              <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">ROAS ${it.roas.toFixed(2)}</span>
+            </div>
+            <div class="mt-1 text-[11px] text-slate-500 flex justify-between">
+              <span>花費 $${Math.round(it.spend).toLocaleString()}</span>
+              <span>營收 $${Math.round(it.revenue).toLocaleString()}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderCampaignDoughnut(currentRecords) {
+      const map = new Map();
+      for (const r of currentRecords) {
+        const key = r.campaignType || '未分類';
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(r);
+      }
+
+      const items = Array.from(map.entries()).map(([name, recs]) => ({
+        name,
+        ...aggregateMetrics(recs)
+      })).sort((a, b) => b.spend - a.spend);
+
+      const totalSpend = items.reduce((acc, cur) => acc + cur.spend, 0);
+      const palette = ['#2563EB', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#06B6D4'];
+
+      const ctx = document.getElementById('campaignTypeDoughnutCanvas').getContext('2d');
+      if (doughnutChartInstance) doughnutChartInstance.destroy();
+
+      doughnutChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: items.map(i => i.name),
+          datasets: [{
+            data: items.map(i => i.spend),
+            backgroundColor: items.map((_, idx) => palette[idx % palette.length]),
+            borderWidth: 2,
+            borderColor: '#FFFFFF'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '66%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.92)',
+              cornerRadius: 10,
+              callbacks: {
+                label: (c) => {
+                  const val = c.parsed;
+                  const pct = totalSpend > 0 ? ((val / totalSpend) * 100).toFixed(1) : '0.0';
+                  return `${c.label}: $${Math.round(val).toLocaleString()} (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      const cardsEl = document.getElementById('campaignTypeCards');
+      if (!items.length) {
+        cardsEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-4">目前篩選條件無廣告版位數據</div>`;
+      } else {
+        cardsEl.innerHTML = items.map((it, idx) => {
+          const share = totalSpend > 0 ? ((it.spend / totalSpend) * 100).toFixed(1) : '0.0';
+          const dotColor = palette[idx % palette.length];
+          return `
+            <div class="flex items-center justify-between bg-slate-50/80 hover:bg-slate-100/70 transition rounded-xl px-3 py-2 border border-slate-100">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${dotColor}"></span>
+                <div class="truncate">
+                  <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(it.name)}</div>
+                  <div class="text-[11px] text-slate-500">CTR ${(it.ctr * 100).toFixed(2)}% · CVR ${(it.cvr * 100).toFixed(2)}%</div>
+                </div>
+              </div>
+              <div class="text-right shrink-0 ml-2">
+                <div class="text-xs font-bold text-slate-900">$${Math.round(it.spend).toLocaleString()} <span class="text-[11px] font-medium text-slate-400">(${share}%)</span></div>
+                <div class="text-[11px] font-semibold text-blue-600">ROAS ${it.roas.toFixed(2)}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // =========================================================================
+    // 8. 活動明細成效排行表渲染與排序
+    // =========================================================================
+    let latestTableRows = [];
+
+    function renderActivityTable(currentRecords, popRecords) {
+      const currMap = new Map();
+      for (const r of currentRecords) {
+        const key = `${r.activityName}|||${r.brand}|||${r.campaignType}`;
+        if (!currMap.has(key)) currMap.set(key, []);
+        currMap.get(key).push(r);
+      }
+
+      const popMap = new Map();
+      for (const r of popRecords) {
+        const key = `${r.activityName}|||${r.brand}|||${r.campaignType}`;
+        if (!popMap.has(key)) popMap.set(key, []);
+        popMap.get(key).push(r);
+      }
+
+      const rows = Array.from(currMap.entries()).map(([key, recs]) => {
+        const [activityName, brand, campaignType] = key.split('|||');
+        const agg = aggregateMetrics(recs);
+        const popRecs = popMap.get(key) || [];
+        const popAgg = aggregateMetrics(popRecs);
+        const hasPop = popAgg.spend > 0;
+        const roasPopDiff = hasPop ? (agg.roas - popAgg.roas) : null;
+
+        return {
+          activityName,
+          brand,
+          campaignType,
+          ...agg,
+          roasPopDiff
+        };
+      });
+
+      rows.sort((a, b) => {
+        const k = sortState.key;
+        const dir = sortState.dir === 'asc' ? 1 : -1;
+        const va = a[k];
+        const vb = b[k];
+        if (typeof va === 'string') return va.localeCompare(vb, 'zh-Hant') * dir;
+        const na = (va === null || va === undefined || isNaN(va)) ? -Infinity : va;
+        const nb = (vb === null || vb === undefined || isNaN(vb)) ? -Infinity : vb;
+        return (na - nb) * dir;
+      });
+
+      latestTableRows = rows;
+      document.getElementById('tableRowCount').textContent = `共 ${rows.length} 筆活動`;
+
+      const tbody = document.getElementById('activityTableBody');
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="15" class="py-10 text-center text-sm text-slate-400">查無符合篩選條件的活動資料，請調整日期或篩選按鈕。</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        let roasDiffHtml = `<span class="text-xs text-slate-400">—</span>`;
+        if (r.roasPopDiff !== null && isFinite(r.roasPopDiff)) {
+          if (Math.abs(r.roasPopDiff) < 0.005) {
+            roasDiffHtml = `<span class="text-xs text-slate-500">0.00</span>`;
+          } else if (r.roasPopDiff > 0) {
+            roasDiffHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700">▲ +${r.roasPopDiff.toFixed(2)}</span>`;
+          } else {
+            roasDiffHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-700">▼ ${r.roasPopDiff.toFixed(2)}</span>`;
+          }
+        }
+
+        const roasColor = r.roas >= 5 ? 'text-emerald-700 font-bold' : (r.roas >= 3 ? 'text-blue-700 font-semibold' : 'text-slate-700 font-medium');
+
+        return `
+          <tr class="hover:bg-blue-50/40 transition">
+            <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(r.activityName)}</td>
+            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-md text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">${escapeHtml(r.brand)}</span></td>
+            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700">${escapeHtml(r.campaignType)}</span></td>
+            <td class="py-3 px-3 text-right tabular-nums">${Math.round(r.impressions).toLocaleString()}</td>
+            <td class="py-3 px-3 text-right tabular-nums">${Math.round(r.clicks).toLocaleString()}</td>
+            <td class="py-3 px-3 text-right tabular-nums">${(r.ctr * 100).toFixed(2)}%</td>
+            <td class="py-3 px-3 text-right tabular-nums">$${r.cpc.toFixed(2)}</td>
+            <td class="py-3 px-3 text-right font-semibold text-slate-900 tabular-nums">$${Math.round(r.spend).toLocaleString()}</td>
+            <td class="py-3 px-3 text-right tabular-nums">${Math.round(r.addToCart).toLocaleString()}</td>
+            <td class="py-3 px-3 text-right tabular-nums">${Math.round(r.orders).toLocaleString()}</td>
+            <td class="py-3 px-3 text-right tabular-nums">${Math.round(r.itemsOrdered).toLocaleString()}</td>
+            <td class="py-3 px-3 text-right tabular-nums">${(r.cvr * 100).toFixed(2)}%</td>
+            <td class="py-3 px-3 text-right font-semibold text-slate-900 tabular-nums">$${Math.round(r.revenue).toLocaleString()}</td>
+            <td class="py-3 px-3 text-right tabular-nums ${roasColor}">${r.roas.toFixed(2)}</td>
+            <td class="py-3 px-4 text-right tabular-nums">${roasDiffHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 9. 主刷新控制器
+    // =========================================================================
+    function refreshDashboard() {
+      const { min, max } = getDataDateBounds();
+      let startISO, endISO;
+
+      if (dateMode === 'single') {
+        const singleVal = document.getElementById('filterSingleDate').value || max;
+        startISO = singleVal;
+        endISO = singleVal;
+      } else {
+        startISO = document.getElementById('filterStartDate').value || min;
+        endISO = document.getElementById('filterEndDate').value || max;
+        if (startISO > endISO) {
+          const tmp = startISO;
+          startISO = endISO;
+          endISO = tmp;
+        }
+      }
+
+      const spanDays = diffDaysInclusive(startISO, endISO);
+      const popEndISO = addDaysISO(startISO, -1);
+      const popStartISO = addDaysISO(popEndISO, -(spanDays - 1));
+
+      const momStartISO = shiftMonthsClamped(startISO, -1);
+      const momEndISO = shiftMonthsClamped(endISO, -1);
+
+      const fmt = (s) => s.replace(/-/g, '/');
+      document.getElementById('lblCurrentRange').textContent = (startISO === endISO)
+        ? `${fmt(startISO)} (單日)`
+        : `${fmt(startISO)} ~ ${fmt(endISO)} (共 ${spanDays} 天)`;
+      document.getElementById('lblPopRange').textContent = (popStartISO === popEndISO)
+        ? fmt(popStartISO)
+        : `${fmt(popStartISO)} ~ ${fmt(popEndISO)}`;
+      document.getElementById('lblMomRange').textContent = (momStartISO === momEndISO)
+        ? fmt(momStartISO)
+        : `${fmt(momStartISO)} ~ ${fmt(momEndISO)}`;
+
+      const dimFiltered = filterByDimensions(rawData);
+      const currentRecords = filterByDateWindow(dimFiltered, startISO, endISO);
+      const popRecords = filterByDateWindow(dimFiltered, popStartISO, popEndISO);
+      const momRecords = filterByDateWindow(dimFiltered, momStartISO, momEndISO);
+
+      document.getElementById('lblMatchedCount').textContent = `符合資料：${currentRecords.length} 筆`;
+
+      const currAgg = aggregateMetrics(currentRecords);
+      const popAgg = aggregateMetrics(popRecords);
+      const momAgg = aggregateMetrics(momRecords);
+
+      renderKpiCards(currAgg, popAgg, momAgg);
+      renderDualTrendChart(dimFiltered, startISO, endISO);
+      renderBreakdownSection(currentRecords);
+      renderCampaignDoughnut(currentRecords);
+      renderActivityTable(currentRecords, popRecords);
+    }
+
+    // =========================================================================
+    // 10. 報表匯入解析 (Excel / CSV) 與範本/結果匯出
+    // =========================================================================
+    function normalizeDateCell(val) {
+      if (val === null || val === undefined || val === '') return null;
+      if (typeof val === 'number') {
+        const parsed = XLSX.SSF.parse_date_code(val);
+        if (parsed && parsed.y && parsed.m && parsed.d) {
+          return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+        }
+      }
+      const str = String(val).trim();
+      const match = str.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+      if (match) {
+        return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
+      }
+      return null;
+    }
+
+    function parseNumCell(val) {
+      if (val === null || val === undefined || val === '') return 0;
+      if (typeof val === 'number') return isFinite(val) ? val : 0;
+      const cleaned = String(val).replace(/[$,%\s,]/g, '');
+      const num = parseFloat(cleaned);
+      return isFinite(num) ? num : 0;
+    }
+
+    function parseRateCell(val) {
+      if (val === null || val === undefined || val === '') return 0;
+      if (typeof val === 'string' && val.includes('%')) {
+        return parseNumCell(val) / 100;
+      }
+      const n = parseNumCell(val);
+      return n > 1 ? n / 100 : n;
+    }
+
+    function handleUploadedFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const sheetName = workbook.SheetNames[0];
+          const sheet = workbook.Sheets[sheetName];
+          const jsonRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+          if (!jsonRows.length) {
+            showToast('匯入失敗：檔案中沒有偵測到任何資料列。', 'error');
+            return;
+          }
+
+          const parsedRecords = [];
+          for (const rawRow of jsonRows) {
+            const cleanRow = {};
+            for (const [k, v] of Object.entries(rawRow)) {
+              cleanRow[k.trim()] = v;
+            }
+
+            const dateISO = normalizeDateCell(cleanRow['Source.Name'] || cleanRow['日期'] || cleanRow['Date']);
+            if (!dateISO) continue;
+
+            const impressions  = parseNumCell(cleanRow['曝光數']);
+            const clicks       = parseNumCell(cleanRow['點擊數']);
+            const spend        = parseNumCell(cleanRow['已花費']);
+            const addToCart    = parseNumCell(cleanRow['加入購物車數']);
+            const orders       = parseNumCell(cleanRow['訂單數']);
+            const itemsOrdered = parseNumCell(cleanRow['商品訂購數']);
+            const revenue      = parseNumCell(cleanRow['商品訂購金額']);
+
+            parsedRecords.push({
+              date: dateISO,
+              activityName: String(cleanRow['活動名稱'] || '未命名活動').trim(),
+              impressions,
+              clicks,
+              ctr: cleanRow['點擊率'] !== '' ? parseRateCell(cleanRow['點擊率']) : (impressions > 0 ? clicks / impressions : 0),
+              cpm: cleanRow['CPM'] !== '' ? parseNumCell(cleanRow['CPM']) : (impressions > 0 ? (spend / impressions) * 1000 : 0),
+              cpc: cleanRow['CPC'] !== '' ? parseNumCell(cleanRow['CPC']) : (clicks > 0 ? spend / clicks : 0),
+              spend,
+              addToCart,
+              orders,
+              itemsOrdered,
+              revenue,
+              cvr: cleanRow['訂購成交率'] !== '' ? parseRateCell(cleanRow['訂購成交率']) : (clicks > 0 ? orders / clicks : 0),
+              roas: cleanRow['投入產出比'] !== '' ? parseNumCell(cleanRow['投入產出比']) : (spend > 0 ? revenue / spend : 0),
+              brand: String(cleanRow['品牌'] || '未分類').trim(),
+              campaignType: String(cleanRow['廣告活動'] || '未分類').trim()
+            });
+          }
+
+          if (!parsedRecords.length) {
+            showToast('匯入失敗：無法解析有效的 Source.Name 日期欄位，請確認格式為 YYYY/M/D 或 Excel 日期。', 'error');
+            return;
+          }
+
+          rawData = parsedRecords;
+          isCustomData = true;
+          selectedBrands.clear();
+          selectedCampaignTypes.clear();
+
+          const { min, max } = getDataDateBounds();
+          const badge = document.getElementById('dataSourceBadge');
+          badge.textContent = `已匯入：${file.name} (${parsedRecords.length} 筆 | ${min.replace(/-/g, '/')} ~ ${max.replace(/-/g, '/')})`;
+          badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+          document.getElementById('btnResetSample').classList.remove('hidden');
+
+          populateFilterOptions();
+          if (dateMode === 'single') {
+            document.getElementById('filterSingleDate').value = max;
+            refreshDashboard();
+          } else {
+            applyDatePreset('thisMonth');
+          }
+
+          document.getElementById('uploadModal').classList.add('hidden');
+          showToast(`成功匯入「${file.name}」，共載入 ${parsedRecords.length} 筆成效紀錄！`, 'success');
+        } catch (err) {
+          showToast(`解析檔案發生錯誤：${err.message}`, 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function downloadTemplateExcel() {
+      const sampleRow = [{
+        'Source.Name': '2026/8/1',
+        '活動名稱': '黃金置頂_finish亮碟',
+        '曝光數': 441,
+        '點擊數': 24,
+        '點擊率': 0.0544,
+        'CPM': 2925.17,
+        'CPC': 53.75,
+        '已花費': 1290,
+        '加入購物車數': 17,
+        '訂單數': 7,
+        '商品訂購數': 13,
+        '商品訂購金額': 7975,
+        '訂購成交率': 0.5417,
+        '投入產出比': 6.18,
+        '品牌': 'finish',
+        '廣告活動': '黃金置頂'
+      }];
+      const ws = XLSX.utils.json_to_sheet(sampleRow);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '廣告成效報表');
+      XLSX.writeFile(wb, '廣告成效報表_標準範本.xlsx');
+      showToast('已下載標準報表範本（廣告成效報表_標準範本.xlsx）。', 'success');
+    }
+
+    function exportFilteredTableCsv() {
+      if (!latestTableRows.length) {
+        showToast('目前表格無資料可匯出。', 'error');
+        return;
+      }
+      const headers = ['活動名稱', '品牌', '廣告活動', '曝光數', '點擊數', '點擊率', 'CPC', '已花費', '加入購物車數', '訂單數', '商品訂購數', '訂購成交率', '商品訂購金額', '投入產出比'];
+      const lines = [headers.join(',')];
+      for (const r of latestTableRows) {
+        const vals = [
+          `"${String(r.activityName).replace(/"/g, '""')}"`,
+          `"${String(r.brand).replace(/"/g, '""')}"`,
+          `"${String(r.campaignType).replace(/"/g, '""')}"`,
+          Math.round(r.impressions),
+          Math.round(r.clicks),
+          (r.ctr * 100).toFixed(2) + '%',
+          r.cpc.toFixed(2),
+          Math.round(r.spend),
+          Math.round(r.addToCart),
+          Math.round(r.orders),
+          Math.round(r.itemsOrdered),
+          (r.cvr * 100).toFixed(2) + '%',
+          Math.round(r.revenue),
+          r.roas.toFixed(2)
+        ];
+        lines.push(vals.join(','));
+      }
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `廣告成效篩選彙總_${toISODate(new Date())}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已匯出目前篩選結果 CSV 檔案。', 'success');
+    }
+
+    // =========================================================================
+    // 11. 事件綁定與頁面初始化
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      populateFilterOptions();
+      populateAxisSelectors();
+      applyDatePreset('thisMonth');
+
+      // 時間模式切換 (指定區間 / 指定單日)
+      document.getElementById('modeRangeBtn').addEventListener('click', () => setDateMode('range'));
+      document.getElementById('modeSingleBtn').addEventListener('click', () => setDateMode('single'));
+
+      // 區間快捷鈕
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyDatePreset(btn.dataset.preset));
+      });
+
+      // 單日控制項
+      document.getElementById('btnPrevDay').addEventListener('click', () => stepSingleDate(-1));
+      document.getElementById('btnNextDay').addEventListener('click', () => stepSingleDate(1));
+      document.getElementById('filterSingleDate').addEventListener('change', refreshDashboard);
+      document.getElementById('btnLatestDay').addEventListener('click', () => {
+        const { max } = getDataDateBounds();
+        document.getElementById('filterSingleDate').value = max;
+        refreshDashboard();
+      });
+      document.getElementById('btnSampleAug1').addEventListener('click', () => {
+        document.getElementById('filterSingleDate').value = '2026-08-01';
+        refreshDashboard();
+      });
+      document.getElementById('chkSingle7DayContext').addEventListener('change', refreshDashboard);
+
+      // 重設所有篩選
+      document.getElementById('btnResetFilters').addEventListener('click', () => {
+        selectedBrands.clear();
+        selectedCampaignTypes.clear();
+        renderFilterButtons();
+        document.getElementById('filterSearch').value = '';
+        if (dateMode === 'single') {
+          const { max } = getDataDateBounds();
+          document.getElementById('filterSingleDate').value = max;
+          refreshDashboard();
+        } else {
+          applyDatePreset('thisMonth');
+        }
+      });
+
+      // 品牌與廣告活動按鈕群組點擊事件委派
+      document.getElementById('brandButtonGroup').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-filter-type="brand"]');
+        if (btn) toggleFilterPill('brand', btn.dataset.val);
+      });
+
+      document.getElementById('campaignButtonGroup').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-filter-type="campaignType"]');
+        if (btn) toggleFilterPill('campaignType', btn.dataset.val);
+      });
+
+      // 日期篩選條件變更
+      ['filterStartDate', 'filterEndDate'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+          document.querySelectorAll('.preset-btn').forEach(b => {
+            b.className = 'preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer';
+          });
+          refreshDashboard();
+        });
+      });
+
+      document.getElementById('filterSearch').addEventListener('input', refreshDashboard);
+
+      // 趨勢圖左右軸與粒度切換
+      document.getElementById('leftAxisMetric').addEventListener('change', refreshDashboard);
+      document.getElementById('rightAxisMetric').addEventListener('change', refreshDashboard);
+      document.querySelectorAll('.gran-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          granularity = btn.dataset.granularity;
+          document.querySelectorAll('.gran-btn').forEach(b => {
+            b.className = (b.dataset.granularity === granularity)
+              ? 'gran-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-2xs transition cursor-pointer'
+              : 'gran-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-800 transition cursor-pointer';
+          });
+          refreshDashboard();
+        });
+      });
+
+      // 中段橫條圖維度切換 (依品牌 / 依廣告活動)
+      document.querySelectorAll('.breakdown-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          breakdownDimension = btn.dataset.breakdown;
+          document.querySelectorAll('.breakdown-btn').forEach(b => {
+            b.className = (b.dataset.breakdown === breakdownDimension)
+              ? 'breakdown-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-2xs transition cursor-pointer'
+              : 'breakdown-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-800 transition cursor-pointer';
+          });
+          refreshDashboard();
+        });
+      });
+
+      // 表格標題排序
+      document.querySelectorAll('.sortable-th').forEach(th => {
+        th.addEventListener('click', () => {
+          const key = th.dataset.sort;
+          if (sortState.key === key) {
+            sortState.dir = sortState.dir === 'desc' ? 'asc' : 'desc';
+          } else {
+            sortState.key = key;
+            sortState.dir = (key === 'activityName' || key === 'brand' || key === 'campaignType') ? 'asc' : 'desc';
+          }
+          document.querySelectorAll('.sortable-th .sort-icon').forEach(icon => icon.textContent = '');
+          th.querySelector('.sort-icon').textContent = sortState.dir === 'desc' ? '▼' : '▲';
+          refreshDashboard();
+        });
+      });
+
+      // 匯入 Modal 與範本/匯出事件
+      const uploadModal = document.getElementById('uploadModal');
+      const dropZone = document.getElementById('dropZone');
+      const fileInput = document.getElementById('fileInput');
+
+      document.getElementById('btnOpenUpload').addEventListener('click', () => uploadModal.classList.remove('hidden'));
+      document.getElementById('btnCloseUpload').addEventListener('click', () => uploadModal.classList.add('hidden'));
+      uploadModal.addEventListener('click', (e) => {
+        if (e.target === uploadModal) uploadModal.classList.add('hidden');
+      });
+
+      dropZone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleUploadedFile(e.target.files[0]);
+          fileInput.value = '';
+        }
+      });
+
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('border-blue-500', 'bg-blue-50/50');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('border-blue-500', 'bg-blue-50/50');
+      });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-blue-500', 'bg-blue-50/50');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleUploadedFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      document.getElementById('btnDownloadTemplate').addEventListener('click', downloadTemplateExcel);
+      document.getElementById('btnExportCsv').addEventListener('click', exportFilteredTableCsv);
+
+      document.getElementById('btnResetSample').addEventListener('click', () => {
+        rawData = generateSampleData();
+        isCustomData = false;
+        selectedBrands.clear();
+        selectedCampaignTypes.clear();
+        const badge = document.getElementById('dataSourceBadge');
+        badge.textContent = '內建範例資料 (2026/06 - 2026/08)';
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100';
+        document.getElementById('btnResetSample').classList.add('hidden');
+        populateFilterOptions();
+        applyDatePreset('thisMonth');
+        showToast('已還原為內建範例資料。', 'success');
+      });
+
+      document.getElementById('toastClose').addEventListener('click', () => {
+        document.getElementById('toastBanner').classList.add('hidden');
+      });
+    });
+  </script>
+</body>
+</html>
