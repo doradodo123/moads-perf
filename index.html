@@ -42,12 +42,11 @@
         </div>
         <div>
           <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">廣告成效互動分析儀表板</h1>
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">廣告成效分析儀表板</h1>
             <span id="dataSourceBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">
-              內建範例資料 (2026/06 - 2026/08)
+              內建範例資料
             </span>
           </div>
-          <p class="text-xs text-slate-500 mt-0.5">支援指定單日 / 指定區間切換、前一期 (PoP) &amp; 上月同期對比、加權計算與雙軸趨勢分析</p>
         </div>
       </div>
 
@@ -196,7 +195,7 @@
             目前檢視：<strong class="text-slate-900" id="lblCurrentRange">—</strong>
           </span>
           <span class="text-slate-300">|</span>
-          <span>前一期 (PoP)：<strong class="text-slate-700" id="lblPopRange">—</strong></span>
+          <span>前一期：<strong class="text-slate-700" id="lblPopRange">—</strong></span>
           <span class="text-slate-300">|</span>
           <span>上月同期：<strong class="text-slate-700" id="lblMomRange">—</strong></span>
         </div>
@@ -211,8 +210,6 @@
           <span class="w-1.5 h-4 rounded-full bg-blue-600 inline-block"></span>
           站內廣告成效指標
         </h2>
-        <span class="text-xs text-slate-400 hidden sm:inline">比率指標（ROAS / CVR / CTR / CPC / CPM）皆依篩選後總量重新加權計算</span>
-      </div>
 
       <div id="kpiCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
     </section>
@@ -225,7 +222,7 @@
             <span class="w-1.5 h-4 rounded-full bg-blue-600 inline-block"></span>
             指標趨勢對比
           </h2>
-          <p class="text-xs text-slate-500 mt-0.5">自由切換左右 Y 軸指標與時間粒度，觀察花費、流量與投入產出比（ROAS）連動關係</p>
+          <p class="text-xs text-slate-500 mt-0.5">自由切換左右 Y 軸指標與時間，觀察連動關係</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
@@ -294,7 +291,7 @@
               <span class="w-1.5 h-4 rounded-full bg-emerald-600 inline-block"></span>
               廣告活動版位花費佔比與效率
             </h2>
-            <p class="text-xs text-slate-500 mt-0.5">依「廣告活動」欄位彙總各版位之預算分配、點擊率與成交轉換率</p>
+            <p class="text-xs text-slate-500 mt-0.5">依「廣告活動」各版位之預算分配、點擊率與成交轉換率</p>
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center my-auto">
@@ -314,7 +311,7 @@
             <span class="w-1.5 h-4 rounded-full bg-blue-600 inline-block"></span>
             活動明細成效排行表（依「活動名稱」彙總）
           </h2>
-          <p class="text-xs text-slate-500 mt-0.5">點擊任一欄位標題即可排序；ROAS 變化欄位顯示相較前一期 (PoP) 之增減幅度</p>
+          <p class="text-xs text-slate-500 mt-0.5">點擊欄位標題即可排序</p>
         </div>
         <div class="flex items-center gap-2.5">
           <span id="tableRowCount" class="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-xl">共 0 筆活動</span>
